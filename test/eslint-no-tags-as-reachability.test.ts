@@ -28,6 +28,8 @@ async function loadResolvedConfig(): Promise<object> {
 	try {
 		const eslint = new ESLint({ cwd: process.cwd() });
 		const resolved = await eslint.calculateConfigForFile('src/__rule_probe__.ts');
+		// ESLint returns undefined for an ignored file; the probe must be linted.
+		if (!resolved) throw new Error(`ESLint resolved no config for ${probeFile} (is it ignored?)`);
 		return [
 			{
 				files: ['src/**/*.ts'],
