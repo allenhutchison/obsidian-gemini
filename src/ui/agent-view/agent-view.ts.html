@@ -1962,7 +1962,7 @@ export class AgentView extends ItemView {
 <span class="cstat-no" title="statement not covered" >		return 'sparkles';</span>
 	}
 &nbsp;
-	async <span class="fstat-no" title="function not covered" >onOpen() {</span>
+<span class="fstat-no" title="function not covered" >	async o</span>nOpen() {
 		const container = <span class="cstat-no" title="statement not covered" >this.containerEl.children[1];</span>
 <span class="cstat-no" title="statement not covered" >		container.empty();</span>
 <span class="cstat-no" title="statement not covered" >		container.addClass('gemini-agent-container');</span>
@@ -2072,7 +2072,7 @@ export class AgentView extends ItemView {
 		});
 	}
 &nbsp;
-	private async <span class="fstat-no" title="function not covered" >createAgentInterface(c</span>ontainer: HTMLElement) {
+<span class="fstat-no" title="function not covered" >	private async c</span>reateAgentInterface(container: HTMLElement) {
 		// Reuse getUICallbacks() to avoid maintaining a duplicate literal.
 		// The arrow-function closures capture `this`, so this.send / this.attachments
 		// resolve correctly when the callbacks are eventually invoked (after init below).
@@ -2230,14 +2230,14 @@ export class AgentView extends ItemView {
 	/**
 	 * Display a message in the chat (delegates to messages component)
 	 */
-	private async <span class="fstat-no" title="function not covered" >displayMessage(e</span>ntry: GeminiConversationEntry) {
+<span class="fstat-no" title="function not covered" >	private async d</span>isplayMessage(entry: GeminiConversationEntry) {
 <span class="cstat-no" title="statement not covered" >		await this.messages.displayMessage(entry, this.currentSession);</span>
 	}
 &nbsp;
 	/**
 	 * Show empty state (delegates to messages component)
 	 */
-	private async <span class="fstat-no" title="function not covered" >showEmptyState() {</span>
+<span class="fstat-no" title="function not covered" >	private async s</span>howEmptyState() {
 <span class="cstat-no" title="statement not covered" >		await this.messages.showEmptyState(</span>
 			this.<span class="fstat-no" title="function not covered" >currentSession,</span>
 			(session) =&gt; <span class="cstat-no" title="statement not covered" >this.loadSession(session<span class="fstat-no" title="function not covered" >),</span></span>
@@ -2351,7 +2351,7 @@ export class AgentView extends ItemView {
 	/**
 	 * Show session list modal
 	 */
-	async <span class="fstat-no" title="function not covered" >showSessionList() {</span>
+<span class="fstat-no" title="function not covered" >	async s</span>howSessionList() {
 		const modal = <span class="cstat-no" title="statement not covered" >new SessionListModal(</span>
 			this.app,
 			this.plugin,
@@ -2375,7 +2375,7 @@ export class AgentView extends ItemView {
 	/**
 	 * Show session settings modal
 	 */
-	async <span class="fstat-no" title="function not covered" >showSessionSettings() {</span>
+<span class="fstat-no" title="function not covered" >	async s</span>howSessionSettings() {
 <span class="cstat-no" title="statement not covered" >		if (!this.currentSession) {</span>
 <span class="cstat-no" title="statement not covered" >			new Notice(t('agent.view.noActiveSession'));</span>
 <span class="cstat-no" title="statement not covered" >			return;</span>
@@ -2472,7 +2472,7 @@ export class AgentView extends ItemView {
 	/**
 	 * Update session metadata
 	 */
-	private async <span class="fstat-no" title="function not covered" >updateSessionMetadata() {</span>
+<span class="fstat-no" title="function not covered" >	private async u</span>pdateSessionMetadata() {
 <span class="cstat-no" title="statement not covered" >		await this.session.updateSessionMetadata();</span>
 	}
 &nbsp;
@@ -2508,7 +2508,7 @@ export class AgentView extends ItemView {
 	 * Show confirmation request in chat with interactive buttons
 	 * Returns Promise that resolves when user clicks a button
 	 */
-	public async <span class="fstat-no" title="function not covered" >showConfirmationInChat(</span>
+<span class="fstat-no" title="function not covered" >	public async s</span>howConfirmationInChat(
 		tool: Tool,
 		parameters: Record&lt;string, unknown&gt;,
 		executionId: string,
@@ -2645,7 +2645,7 @@ export class AgentView extends ItemView {
 	 * global list doesn't hold them yet (#1679), so the session's model resolves
 	 * and token counting reaches that provider rather than the chat route's.
 	 */
-	private async <span class="fstat-no" title="function not covered" >ensureSessionProviderModels(): Promise&lt;void&gt; {</span>
+<span class="fstat-no" title="function not covered" >	private async e</span>nsureSessionProviderModels(): Promise&lt;void&gt; {
 		const provider = <span class="cstat-no" title="statement not covered" >this.currentSession?.modelConfig?.provider;</span>
 <span class="cstat-no" title="statement not covered" >		if (provider) <span class="cstat-no" title="statement not covered" >await this.plugin.getModelManager().ensureProviderModels(provider);</span></span>
 	}
@@ -2655,7 +2655,7 @@ export class AgentView extends ItemView {
 	 * Uses cached usageMetadata from the latest API response for fast, reliable updates.
 	 * Falls back to countTokens API if no cached metadata is available.
 	 */
-	private async <span class="fstat-no" title="function not covered" >updateTokenUsage(): Promise&lt;void&gt; {</span>
+<span class="fstat-no" title="function not covered" >	private async u</span>pdateTokenUsage(): Promise&lt;void&gt; {
 <span class="cstat-no" title="statement not covered" >		if (!this.plugin.contextManager || !this.plugin.settings.showTokenUsage || !this.tokenUsageContainer) {</span>
 <span class="cstat-no" title="statement not covered" >			if (this.tokenUsageContainer) {</span>
 <span class="cstat-no" title="statement not covered" >				this.tokenUsageContainer.hide();</span>
@@ -2714,7 +2714,7 @@ export class AgentView extends ItemView {
 	 * Refreshes token usage by counting tokens from the stored session history.
 	 * Used when loading/switching sessions where we don't have cached API metadata.
 	 */
-	private async <span class="fstat-no" title="function not covered" >refreshTokenUsageFromHistory(): Promise&lt;void&gt; {</span>
+<span class="fstat-no" title="function not covered" >	private async r</span>efreshTokenUsageFromHistory(): Promise&lt;void&gt; {
 <span class="cstat-no" title="statement not covered" >		if (!this.plugin.contextManager || !this.plugin.settings.showTokenUsage || !this.currentSession) {</span>
 <span class="cstat-no" title="statement not covered" >			await this.updateTokenUsage();</span>
 <span class="cstat-no" title="statement not covered" >			return;</span>
@@ -2749,12 +2749,12 @@ export class AgentView extends ItemView {
 	 * (including tool execution, history persistence, and event-bus
 	 * emissions) without requiring DOM interaction.
 	 */
-	async <span class="fstat-no" title="function not covered" >sendMessageProgrammatically(t</span>ext: string): Promise&lt;void&gt; {
+<span class="fstat-no" title="function not covered" >	async s</span>endMessageProgrammatically(text: string): Promise&lt;void&gt; {
 <span class="cstat-no" title="statement not covered" >		this.userInput.innerText = text;</span>
 <span class="cstat-no" title="statement not covered" >		await this.send.sendMessage();</span>
 	}
 &nbsp;
-	async <span class="fstat-no" title="function not covered" >onClose() {</span>
+<span class="fstat-no" title="function not covered" >	async o</span>nClose() {
 		// Cancel any in-flight execution before tearing down the view
 <span class="cstat-no" title="statement not covered" >		this.send?.stopAgentLoop();</span>
 &nbsp;
@@ -2780,8 +2780,8 @@ export class AgentView extends ItemView {
             </div><!-- /wrapper -->
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
-                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-11-29T22:08:49.536Z
+                <a href="https://vitest.dev/" target="_blank" rel="noopener noreferrer">Vitest</a>
+                at 2026-11-29T22:11:14.426Z
             </div>
         <script src="../../../prettify.js"></script>
         <script>
