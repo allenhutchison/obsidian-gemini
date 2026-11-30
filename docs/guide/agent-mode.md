@@ -537,7 +537,7 @@ Override global settings for specific conversations:
    - Custom prompt template
 3. Use the reset button next to the model or prompt field to go back to the default, or pick **Use default** for the provider
 
-These are the only three session settings. A session provider changes chat only: tools that call a specific provider, such as Google Search, deep research and image generation, keep their own routes. When a session overrides any of them, the agent header shows a badge — the prompt template's name, or a sliders icon for a provider or model override — with the overrides in its tooltip.
+These are the only three session settings. A session provider changes chat only: tools that call a specific provider, such as Google Search, deep research and image generation, keep their own routes. The automatic session title is part of chat, so it is generated on the session's own provider and model — a session pinned to a local provider never sends its first exchange anywhere else to be titled. When a session overrides any of them, the agent header shows a badge — the prompt template's name, or a sliders icon for a provider or model override — with the overrides in its tooltip.
 
 ### Permissions
 
