@@ -1,5 +1,5 @@
 import { App, Notice } from 'obsidian';
-import { getActiveChatModel } from '../../models';
+import { pinSessionChatModel } from '../../models';
 import { ChatSession } from '../../types/agent';
 import { isSameSession } from './session-identity';
 import { GeminiConversationEntry } from '../../types/conversation';
@@ -242,13 +242,29 @@ export class AgentViewSession {
 ${contextFiles ? `Context Files: ${contextFiles}\n` : ''}User: ${firstUserMsg}
 Assistant: ${modelSummary}`;
 
-			// Generate title using the model
-			const modelApi = ModelClientFactory.createChatModel(this.plugin);
+			// Resolve the session's provider and model once, the way a turn does
+			// (#1679). The title call carries the session's first exchange, so
+			// routing it to the global chat provider would send that text to a
+			// provider this session was deliberately pinned away from.
+			const modelConfig = pinSessionChatModel(this.plugin.settings, session.modelConfig);
+			if (!modelConfig.model || !modelConfig.provider) {
+				// Nothing to route to: either no model resolved (a pinned provider
+				// whose model list hasn't loaded) or no provider — `pinSessionChatModel`
+				// leaves the provider unset when chat is routed to 'none' while still
+				// resolving a role-default model name, so the model check alone would
+				// fall through to a client build that throws. An empty request model
+				// would also make the client re-read live settings. Skip titling and
+				// leave the session eligible for the next turn rather than guessing a
+				// provider.
+				this.plugin.logger.debug('[AgentView] No chat route resolved; skipping session auto-title');
+				return;
+			}
+			const modelApi = ModelClientFactory.createChatModel(this.plugin, modelConfig.provider);
 			const response = await modelApi.generateModelResponse({
 				kind: 'extended',
 				userMessage: titlePrompt,
 				conversationHistory: [],
-				model: getActiveChatModel(this.plugin.settings),
+				model: modelConfig.model,
 				prompt: titlePrompt,
 				renderContent: false,
 			});

@@ -3,16 +3,20 @@ import { AgentViewSession } from '../../../src/ui/agent-view/agent-view-session'
 
 // Mock the model factory so autoLabelSessionIfNeeded gets a deterministic
 // generated title without touching a real API client.
-const generateModelResponse = vi.fn();
-vi.mock('../../../src/api', () => ({
-	ModelClientFactory: {
-		createChatModel: vi.fn(() => ({ generateModelResponse })),
-	},
-}));
+// vi.hoisted because the mock factories below run during the hoisted import
+// phase, before plain `const`s in this module are initialized.
+const { generateModelResponse, createChatModel } = vi.hoisted(() => {
+	const generateModelResponse = vi.fn();
+	return { generateModelResponse, createChatModel: vi.fn(() => ({ generateModelResponse })) };
+});
+vi.mock('../../../src/api', () => ({ ModelClientFactory: { createChatModel } }));
 
-vi.mock('../../../src/models', () => ({
-	getActiveChatModel: vi.fn(() => 'test-model'),
-}));
+// `pinSessionChatModel`'s own precedence (session model → pinned provider's
+// model → chat route) is covered in test/models.test.ts. Here it is a bare spy,
+// so these tests assert what this unit owes it — the session's config in, its
+// answer out — instead of carrying a second copy of those rules.
+const pinSessionChatModel = vi.hoisted(() => vi.fn());
+vi.mock('../../../src/models', () => ({ pinSessionChatModel }));
 
 // Regression coverage for the auto-label rename collision: when the
 // AI-generated title matches an existing file in Agent-Sessions/,
@@ -42,7 +46,7 @@ function makeHarness(existingPaths: string[], oldPath: string) {
 		// No agentEventBus — the constructor's optional chaining tolerates it.
 		agentEventBus: undefined,
 		settings: {},
-		logger: { log: vi.fn(), error: logError, warn: logWarn },
+		logger: { log: vi.fn(), debug: vi.fn(), error: logError, warn: logWarn },
 		sessionHistory: {
 			getHistoryForSession: vi.fn(async () => [
 				{ role: 'user', message: 'hello' },
@@ -88,6 +92,9 @@ describe('AgentViewSession.autoLabelSessionIfNeeded rename collisions', () => {
 		vi.setSystemTime(new Date(2026, 6, 16, 12, 0, 0));
 		generateModelResponse.mockReset();
 		generateModelResponse.mockResolvedValue({ markdown: generatedTitle });
+		createChatModel.mockClear();
+		pinSessionChatModel.mockReset();
+		pinSessionChatModel.mockReturnValue({ provider: 'gemini', model: 'test-model' });
 	});
 
 	afterEach(() => {
@@ -234,5 +241,60 @@ describe('AgentViewSession.autoLabelSessionIfNeeded rename collisions', () => {
 		// The header renders the active session, so it must not be refreshed for
 		// a session that is no longer on screen.
 		expect(uiCallbacks.updateSessionHeader).not.toHaveBeenCalled();
+	});
+
+	// The title call carries the session's first exchange, so it must run on the
+	// session's own provider (#1679) — not on whichever provider the global chat
+	// route happens to name.
+	describe('provider routing', () => {
+		test("resolves once and builds the client on the session's provider", async () => {
+			const oldPath = `${SESSIONS_DIR}Agent Session 1.md`;
+			const { manager, session, plugin } = makeHarness([], oldPath);
+			session.modelConfig = { provider: 'ollama' };
+			pinSessionChatModel.mockReturnValue({ provider: 'ollama', model: 'llama3' });
+
+			await manager.autoLabelSessionIfNeeded();
+
+			expect(pinSessionChatModel).toHaveBeenCalledWith(plugin.settings, session.modelConfig);
+			expect(createChatModel).toHaveBeenCalledWith(plugin, 'ollama');
+			expect(generateModelResponse).toHaveBeenCalledWith(expect.objectContaining({ model: 'llama3' }));
+		});
+
+		test('skips titling when no model resolves', async () => {
+			// A pinned provider whose model list hasn't loaded. Sending `model: ''`
+			// would make the client re-read live settings, so the turn must stop
+			// before a client is built.
+			const oldPath = `${SESSIONS_DIR}Agent Session 1.md`;
+			const { manager, session, renameFile, logError } = makeHarness([], oldPath);
+			pinSessionChatModel.mockReturnValue({ provider: 'ollama', model: '' });
+
+			await manager.autoLabelSessionIfNeeded();
+
+			expect(createChatModel).not.toHaveBeenCalled();
+			expect(generateModelResponse).not.toHaveBeenCalled();
+			expect(renameFile).not.toHaveBeenCalled();
+			expect(session.title).toBe('Agent Session 2026-07-16');
+			// Not marked auto-labeled, so the next turn can try again.
+			expect(session.metadata.autoLabeled).toBeUndefined();
+			expect(logError).not.toHaveBeenCalled();
+		});
+
+		test('skips titling when chat is off and no provider resolves', async () => {
+			// With chat routed to 'none' `pinSessionChatModel` still resolves a
+			// role-default model name but leaves the provider unset. Building a
+			// client with no provider override re-reads the (off) chat route and
+			// throws, so the skip must happen before that.
+			const oldPath = `${SESSIONS_DIR}Agent Session 1.md`;
+			const { manager, session, renameFile, logError } = makeHarness([], oldPath);
+			pinSessionChatModel.mockReturnValue({ model: 'gemini-role-default' });
+
+			await manager.autoLabelSessionIfNeeded();
+
+			expect(createChatModel).not.toHaveBeenCalled();
+			expect(generateModelResponse).not.toHaveBeenCalled();
+			expect(renameFile).not.toHaveBeenCalled();
+			expect(session.metadata.autoLabeled).toBeUndefined();
+			expect(logError).not.toHaveBeenCalled();
+		});
 	});
 });
