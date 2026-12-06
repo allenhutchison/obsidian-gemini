@@ -63,12 +63,12 @@
 		"vitest": "^5.0.0"
 	},
 	"dependencies": {
-		"@allenhutchison/gemini-utils": "^1.3.0",
-		"@anthropic-ai/sdk": "^1.14.0",
+		"@allenhutchison/gemini-utils": "^1.3.1",
+		"@anthropic-ai/sdk": "^1.16.0",
 		"@codemirror/merge": "^6.13.0",
 		"@types/turndown": "^5.0.6",
 		"ollama": "^0.6.4",
-		"openai": "^7.64.0",
+		"openai": "^7.68.0",
 		"turndown": "^7.2.5"
 	},
 	"overrides": {
