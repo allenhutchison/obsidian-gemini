@@ -38,7 +38,7 @@
 	"devDependencies": {
 		"@google/genai": "^3.6.1",
 		"@modelcontextprotocol/sdk": "^1.32.2",
-		"@types/node": "^26.6.10",
+		"@types/node": "^26.6.11",
 		"@typescript-eslint/parser": "^8.74.0",
 		"@vitest/coverage-v8": "^5.1.2",
 		"@vitest/ui": "^5.0.0",
@@ -51,7 +51,7 @@
 		"husky": "^9.1.7",
 		"js-yaml": "^5.5.0",
 		"jsdom": "^31.0.1",
-		"knip": "^6.48.0",
+		"knip": "^6.50.0",
 		"madge": "^8.0.0",
 		"nano-staged": "^1.0.2",
 		"obsidian": "latest",
