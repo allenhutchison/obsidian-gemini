@@ -36,14 +36,14 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>50/50</span>
+                <span class='fraction'>46/46</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">96.66% </span>
+                <span class="strong">95% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>29/30</span>
+                <span class='fraction'>19/20</span>
             </div>
         
             
@@ -57,7 +57,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>48/48</span>
+                <span class='fraction'>44/44</span>
             </div>
         
             
@@ -225,10 +225,7 @@
 <a name='L149'></a><a href='#L149'>149</a>
 <a name='L150'></a><a href='#L150'>150</a>
 <a name='L151'></a><a href='#L151'>151</a>
-<a name='L152'></a><a href='#L152'>152</a>
-<a name='L153'></a><a href='#L153'>153</a>
-<a name='L154'></a><a href='#L154'>154</a>
-<a name='L155'></a><a href='#L155'>155</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L152'></a><a href='#L152'>152</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -286,6 +283,10 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">5x</span>
 <span class="cline-any cline-yes">5x</span>
 <span class="cline-any cline-yes">5x</span>
@@ -296,9 +297,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-yes">3x</span>
-<span class="cline-any cline-yes">3x</span>
-<span class="cline-any cline-yes">2x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -353,12 +351,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">8x</span>
 <span class="cline-any cline-yes">8x</span>
 <span class="cline-any cline-yes">6x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">6x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -385,7 +379,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { Tool, ToolResult, ToolExecutionContext, ToolParams, DiffContext, ConfirmationResult } from '../types';
 import { ToolCategory } from '../../types/agent';
 import { ToolClassification } from '../../types/tool-policy';
-import { resolvePathToFile, safeReadFileForDiff } from './utils';
+import { resolvePathToFile, safeReadFileForDiff, suffixToAppend } from './utils';
 import { truncateForPreview } from '../../utils/format-utils';
 import { t } from '../../i18n';
 import { getRawErrorMessageOr } from '../../utils/error-utils';
@@ -435,9 +429,13 @@ export class AppendContentTool implements Tool {
 	}
 &nbsp;
 	/**
-	 * Diff preview: original = current file content, proposed = original with the
-	 * appended text (mirroring execute()'s newline-insertion so the preview matches
-	 * what is written). Resolves the path with the same resolver as execute().
+	 * Diff preview: original = current file content, proposed = original plus the
+	 * appended text. Both halves compute the suffix through `suffixToAppend`, so
+	 * the separator rule cannot drift from what execute() writes. The two read
+	 * policies still differ deliberately: this path uses `safeReadFileForDiff`,
+	 * which treats a read failure as an empty body so the preview never blocks
+	 * the tool, while execute() lets the read throw. Resolves the path with the
+	 * same resolver as execute().
 	 */
 	async buildDiffContext(params: ToolParams, context: ToolExecutionContext): Promise&lt;DiffContext | undefined&gt; {
 		const plugin = context.plugin;
@@ -449,10 +447,7 @@ export class AppendContentTool implements Tool {
 		if (!file) return undefined; // Tool surfaces its own not-found error at execution time
 &nbsp;
 		const originalContent = await safeReadFileForDiff(plugin, file);
-		let contentToAppend = content;
-		if (originalContent.length &gt; 0 &amp;&amp; !originalContent.endsWith('\n') &amp;&amp; !contentToAppend.startsWith('\n')) {
-			contentToAppend = '\n' + contentToAppend;
-		}
+		const contentToAppend = suffixToAppend(originalContent, content);
 		return {
 			filePath: file.path,
 			originalContent,
@@ -507,12 +502,8 @@ export class AppendContentTool implements Tool {
 				};
 			}
 &nbsp;
-			// Ensure content starts with newline if file is not empty
-			let contentToAppend = content;
 			const fileContent = await plugin.app.vault.read(file);
-			if (fileContent.length &gt; 0 &amp;&amp; !fileContent.endsWith('\n') &amp;&amp; !content.startsWith('\n')) {
-				contentToAppend = '\n' + content;
-			}
+			const contentToAppend = suffixToAppend(fileContent, content);
 &nbsp;
 			await plugin.app.vault.append(file, contentToAppend);
 &nbsp;
@@ -543,7 +534,7 @@ export class AppendContentTool implements Tool {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://vitest.dev/" target="_blank" rel="noopener noreferrer">Vitest</a>
-                at 2026-12-06T17:05:17.594Z
+                at 2026-12-07T15:04:09.058Z
             </div>
         <script src="../../../prettify.js"></script>
         <script>
