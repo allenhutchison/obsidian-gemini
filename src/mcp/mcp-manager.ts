@@ -79,6 +79,12 @@ export class MCPManager {
 	private plugin: ObsidianGemini;
 	private logger: Logger;
 	private connections = new Map<string, ServerConnection>();
+	/**
+	 * The latest connect attempt per server name. `connectServer` chains onto it so attempts for one
+	 * server never overlap: two overlapping attempts would both pass the existing-connection check and
+	 * the later store would displace an open client nothing could close (#1860).
+	 */
+	private inFlightConnects = new Map<string, Promise<void>>();
 	private serverStates = new Map<string, MCPServerState>();
 	private onlineHandler: (() => void) | null = null;
 
@@ -175,6 +181,28 @@ export class MCPManager {
 	 * HTTP servers work on all platforms including mobile.
 	 */
 	async connectServer(config: MCPServerConfig): Promise<void> {
+		const previous = this.inFlightConnects.get(config.name);
+		const attempt = (async () => {
+			if (previous) {
+				// The earlier attempt's caller handles its failure; this one only waits for it to settle.
+				await previous.catch(() => undefined);
+			}
+			await this.connectServerNow(config);
+		})();
+		this.inFlightConnects.set(config.name, attempt);
+		try {
+			await attempt;
+		} finally {
+			if (this.inFlightConnects.get(config.name) === attempt) {
+				this.inFlightConnects.delete(config.name);
+			}
+		}
+	}
+
+	/**
+	 * The connect itself. Only `connectServer` calls this, one attempt per server name at a time.
+	 */
+	private async connectServerNow(config: MCPServerConfig): Promise<void> {
 		const useHttp = isHttpTransport(config);
 
 		// Stdio transport requires process spawning — desktop only
@@ -225,6 +253,13 @@ export class MCPManager {
 				`MCP listTools for "${config.name}"`
 			);
 			this.logger.log(`MCP: Server "${config.name}" connected with ${tools.length} tool(s)`);
+
+			// Defensive: never displace a stored connection without closing it. Attempts are serialized,
+			// so this only fires if something stored an entry for this name mid-connect. Runs before the
+			// new wrappers register, since disconnectServer unregisters tools by name.
+			if (this.connections.has(config.name)) {
+				await this.disconnectServer(config.name);
+			}
 
 			// Create tool wrappers and register them
 			const toolWrappers: MCPToolWrapper[] = [];

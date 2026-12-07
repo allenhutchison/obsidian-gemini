@@ -47,7 +47,7 @@ There is no separate "Enable MCP servers" toggle — an empty server list means 
 
 ### Editing a Server
 
-Click the pencil icon on a server's row to reopen its dialog. Saving reconciles the live connection with what you saved: a connected server is disconnected first, and the server is then connected if its **Enabled** flag is on. So turning **Enabled** back on — or saving a fix to a command or URL that previously failed to connect — takes effect immediately, without reloading the plugin.
+Click the pencil icon on a server's row to reopen its dialog. Saving reconciles the live connection with what you saved: a connected server is disconnected first, and the server is then connected if its **Enabled** flag is on. So turning **Enabled** back on — or saving a fix to a command or URL that previously failed to connect — takes effect immediately, without reloading the plugin. If the server is still connecting when you save (for example, a slow startup connect or an OAuth sign-in in progress), the new connect waits for that attempt to finish and then replaces it, so you never end up with two connections to the same server.
 
 ### Tool Trust
 

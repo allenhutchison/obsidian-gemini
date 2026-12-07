@@ -577,6 +577,76 @@ describe('MCPManager', () => {
 		});
 	});
 
+	describe('connectServer - overlapping attempts (#1860)', () => {
+		function deferred() {
+			let resolve!: () => void;
+			let reject!: (err: Error) => void;
+			const promise = new Promise<void>((res, rej) => {
+				resolve = res;
+				reject = rej;
+			});
+			return { promise, resolve, reject };
+		}
+
+		it('serializes two connects for one server so no client is left open and unreachable', async () => {
+			mockListTools.mockResolvedValue({ tools: [{ name: 'tool1' }] });
+			const firstConnect = deferred();
+			mockClientConnect.mockReturnValueOnce(firstConnect.promise);
+
+			const first = manager.connectServer(createStdioConfig());
+			const second = manager.connectServer(createStdioConfig());
+			await vi.waitFor(() => expect(mockClientConnect).toHaveBeenCalledTimes(1));
+
+			// The second attempt waits: it has not created a transport while the first is mid-connect.
+			expect(MockStdioClientTransport).toHaveBeenCalledTimes(1);
+
+			firstConnect.resolve();
+			await Promise.all([first, second]);
+
+			expect(MockStdioClientTransport).toHaveBeenCalledTimes(2);
+			// The first connection was closed when the second replaced it; the second stays open.
+			expect(mockStdioTransportClose).toHaveBeenCalledTimes(1);
+			expect(manager.isConnected('test-stdio')).toBe(true);
+			// Every registration but the live connection's was undone.
+			expect(plugin.toolRegistry.registerTool).toHaveBeenCalledTimes(2);
+			expect(plugin.toolRegistry.unregisterTool).toHaveBeenCalledTimes(1);
+
+			await manager.disconnectServer('test-stdio');
+			expect(mockStdioTransportClose).toHaveBeenCalledTimes(2);
+		});
+
+		it('runs a queued connect after an earlier attempt for the same server fails', async () => {
+			const firstConnect = deferred();
+			mockClientConnect.mockReturnValueOnce(firstConnect.promise);
+
+			const first = manager.connectServer(createStdioConfig());
+			const second = manager.connectServer(createStdioConfig());
+			await vi.waitFor(() => expect(mockClientConnect).toHaveBeenCalledTimes(1));
+
+			firstConnect.reject(new Error('Connect failed'));
+			await expect(first).rejects.toThrow('Connect failed');
+			await second;
+
+			expect(manager.isConnected('test-stdio')).toBe(true);
+			expect(manager.getServerStatus('test-stdio').status).toBe(MCPConnectionStatus.CONNECTED);
+		});
+
+		it('does not serialize connects for different servers', async () => {
+			const firstConnect = deferred();
+			mockClientConnect.mockReturnValueOnce(firstConnect.promise);
+
+			const a = manager.connectServer(createStdioConfig({ name: 'server-a' }));
+			const b = manager.connectServer(createStdioConfig({ name: 'server-b' }));
+			await b;
+			expect(manager.isConnected('server-b')).toBe(true);
+			expect(manager.isConnected('server-a')).toBe(false);
+
+			firstConnect.resolve();
+			await a;
+			expect(manager.isConnected('server-a')).toBe(true);
+		});
+	});
+
 	describe('connectServer - error handling', () => {
 		it('should log stack trace when error has stack property', async () => {
 			const error = new Error('Connection timeout');
