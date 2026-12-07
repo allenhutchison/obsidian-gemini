@@ -96,6 +96,21 @@ export async function safeReadFileForDiff(plugin: ObsidianGemini, file: TFile): 
 	}
 }
 
+/**
+ * The exact text `append_content` adds to a file body: the requested suffix,
+ * with a separator newline inserted when the body is non-empty, does not
+ * already end in one, and the suffix does not already start with one.
+ *
+ * The tool needs this answer twice — once to build the confirmation diff and
+ * once to perform the write — and the preview is only honest if the two agree,
+ * so the policy lives here instead of in two copies that can drift.
+ */
+export function suffixToAppend(originalContent: string, requestedSuffix: string): string {
+	const needsSeparator =
+		originalContent.length > 0 && !originalContent.endsWith('\n') && !requestedSuffix.startsWith('\n');
+	return needsSeparator ? '\n' + requestedSuffix : requestedSuffix;
+}
+
 /** Plain, serializable description of a vault file or folder. */
 export interface VaultFileEntry {
 	name: string;

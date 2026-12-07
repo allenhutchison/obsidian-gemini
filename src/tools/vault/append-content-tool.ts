@@ -1,7 +1,7 @@
 import { Tool, ToolResult, ToolExecutionContext, ToolParams, DiffContext, ConfirmationResult } from '../types';
 import { ToolCategory } from '../../types/agent';
 import { ToolClassification } from '../../types/tool-policy';
-import { resolvePathToFile, safeReadFileForDiff } from './utils';
+import { resolvePathToFile, safeReadFileForDiff, suffixToAppend } from './utils';
 import { truncateForPreview } from '../../utils/format-utils';
 import { t } from '../../i18n';
 import { getRawErrorMessageOr } from '../../utils/error-utils';
@@ -51,9 +51,13 @@ export class AppendContentTool implements Tool {
 	}
 
 	/**
-	 * Diff preview: original = current file content, proposed = original with the
-	 * appended text (mirroring execute()'s newline-insertion so the preview matches
-	 * what is written). Resolves the path with the same resolver as execute().
+	 * Diff preview: original = current file content, proposed = original plus the
+	 * appended text. Both halves compute the suffix through `suffixToAppend`, so
+	 * the separator rule cannot drift from what execute() writes. The two read
+	 * policies still differ deliberately: this path uses `safeReadFileForDiff`,
+	 * which treats a read failure as an empty body so the preview never blocks
+	 * the tool, while execute() lets the read throw. Resolves the path with the
+	 * same resolver as execute().
 	 */
 	async buildDiffContext(params: ToolParams, context: ToolExecutionContext): Promise<DiffContext | undefined> {
 		const plugin = context.plugin;
@@ -65,10 +69,7 @@ export class AppendContentTool implements Tool {
 		if (!file) return undefined; // Tool surfaces its own not-found error at execution time
 
 		const originalContent = await safeReadFileForDiff(plugin, file);
-		let contentToAppend = content;
-		if (originalContent.length > 0 && !originalContent.endsWith('\n') && !contentToAppend.startsWith('\n')) {
-			contentToAppend = '\n' + contentToAppend;
-		}
+		const contentToAppend = suffixToAppend(originalContent, content);
 		return {
 			filePath: file.path,
 			originalContent,
@@ -123,12 +124,8 @@ export class AppendContentTool implements Tool {
 				};
 			}
 
-			// Ensure content starts with newline if file is not empty
-			let contentToAppend = content;
 			const fileContent = await plugin.app.vault.read(file);
-			if (fileContent.length > 0 && !fileContent.endsWith('\n') && !content.startsWith('\n')) {
-				contentToAppend = '\n' + content;
-			}
+			const contentToAppend = suffixToAppend(fileContent, content);
 
 			await plugin.app.vault.append(file, contentToAppend);
 

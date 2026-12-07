@@ -4,6 +4,7 @@ import {
 	projectScopeStatement,
 	resolvePathToFile,
 	resolvePathToFileOrFolder,
+	suffixToAppend,
 } from '../../../src/tools/vault/utils';
 
 // Mock gemini-utils (needed by file-classification, imported by vault-tools)
@@ -319,6 +320,34 @@ describe('projectScopeStatement', () => {
 		expect(statement).toContain('only operate inside this folder');
 		expect(statement).toContain('Read and write tools');
 		expect(statement).toContain('when the user explicitly references them');
+	});
+});
+
+describe('suffixToAppend', () => {
+	// `append_content` asks this once for the confirmation diff and once for the
+	// write, so the preview and the write cannot disagree on the separator.
+	it('inserts a separator newline when the body does not end with one', () => {
+		expect(suffixToAppend('existing', 'added')).toBe('\nadded');
+	});
+
+	it('does not insert one when the body already ends with a newline', () => {
+		expect(suffixToAppend('existing\n', 'added')).toBe('added');
+	});
+
+	it('does not insert one when the suffix already starts with a newline', () => {
+		expect(suffixToAppend('existing', '\nadded')).toBe('\nadded');
+	});
+
+	it('does not insert one for an empty body, so a new file gets no leading blank line', () => {
+		expect(suffixToAppend('', 'added')).toBe('added');
+	});
+
+	// Pre-existing behaviour, pinned here rather than changed: an empty suffix on
+	// a body with no trailing newline still produces the separator, so the write
+	// is a bare newline. Both copies did this before the extraction.
+	it('still produces the separator for an empty suffix', () => {
+		expect(suffixToAppend('existing', '')).toBe('\n');
+		expect(suffixToAppend('existing\n', '')).toBe('');
 	});
 });
 

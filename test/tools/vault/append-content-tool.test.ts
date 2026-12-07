@@ -302,7 +302,7 @@ describe('AppendContentTool', () => {
 	// ── buildDiffContext (ported from the former flat test file) ─────────
 
 	describe('buildDiffContext', () => {
-		it('builds proposed = original + content, mirroring the newline insertion', async () => {
+		it('builds proposed = original + the suffix suffixToAppend() computes', async () => {
 			const plugin = createMockPlugin();
 			const file = makeTFile('notes/log.md');
 			plugin.app.vault.getAbstractFileByPath.mockReturnValue(file);
