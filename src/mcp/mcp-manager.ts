@@ -131,8 +131,10 @@ export class MCPManager {
 	 */
 	private async handleOnline(): Promise<void> {
 		const servers = this.plugin.settings.mcpServers || [];
-		for (const config of servers) {
-			if (!config.enabled || config.transport !== MCP_TRANSPORT_HTTP) continue;
+		for (const { name } of servers) {
+			// Re-read per server: an earlier reconnect in this loop can take long enough for an edit to land.
+			const config = this.currentConfig(name);
+			if (!config?.enabled || config.transport !== MCP_TRANSPORT_HTTP) continue;
 			const state = this.serverStates.get(config.name);
 			if (!state || state.status !== MCPConnectionStatus.ERROR) continue;
 			if (!state.error?.startsWith(OFFLINE_ERROR_PREFIX)) continue;
@@ -166,13 +168,24 @@ export class MCPManager {
 
 		this.logger.log(`MCP: Connecting to ${enabledServers.length} enabled server(s)...`);
 
-		for (const config of enabledServers) {
+		for (const { name } of enabledServers) {
+			// Each connect awaits the one before it, so the user can edit a server in Settings while it is
+			// still queued here. Connect what is saved now, not the snapshot taken when the loop started.
+			const config = this.currentConfig(name);
+			if (!config?.enabled) continue;
 			try {
 				await this.connectServer(config);
 			} catch (error) {
 				this.logger.warn(`MCP: Failed to connect to server "${config.name}":`, getRawErrorMessage(error));
 			}
 		}
+	}
+
+	/**
+	 * The server's config as currently saved, or undefined if no server has that name any more.
+	 */
+	private currentConfig(name: string): MCPServerConfig | undefined {
+		return (this.plugin.settings.mcpServers || []).find((s) => s.name === name);
 	}
 
 	/**
@@ -205,6 +218,12 @@ export class MCPManager {
 	private async connectServerNow(config: MCPServerConfig): Promise<void> {
 		const useHttp = isHttpTransport(config);
 
+		// Disconnect any stored connection first, before the early returns below, so an attempt that is
+		// skipped (stdio on mobile, HTTP while offline) still drops the connection it was meant to replace.
+		if (this.connections.has(config.name)) {
+			await this.disconnectServer(config.name);
+		}
+
 		// Stdio transport requires process spawning — desktop only
 		if (!useHttp && Platform.isMobile) {
 			this.logger.warn('MCP: Stdio server connections are not supported on mobile');
@@ -225,11 +244,6 @@ export class MCPManager {
 			});
 			this.setupOnlineListener();
 			return;
-		}
-
-		// Disconnect if already connected
-		if (this.connections.has(config.name)) {
-			await this.disconnectServer(config.name);
 		}
 
 		this.updateState(config.name, { status: MCPConnectionStatus.CONNECTING, toolNames: [] });
