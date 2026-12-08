@@ -45,6 +45,10 @@ When you connect an MCP server to Gemini Scribe, its tools appear alongside the 
 
 There is no separate "Enable MCP servers" toggle — an empty server list means MCP is off, and adding your first server turns it on.
 
+### Editing a Server
+
+Click the pencil icon on a server's row to reopen its dialog. Saving reconciles the live connection with what you saved: a connected server is disconnected first, and the server is then connected if its **Enabled** flag is on. So turning **Enabled** back on — or saving a fix to a command or URL that previously failed to connect — takes effect immediately, without reloading the plugin. Saving does not cancel a connect that is already in progress (for example, a slow startup connect or an OAuth sign-in). If you keep the server enabled under the same name and transport, the new connect waits for that attempt to finish and then replaces it, so you don't end up with two connections to it. For any other change, such as disabling or renaming the server or switching its transport, let the server finish connecting before you edit it. Servers that are still waiting their turn at startup are not affected: when their turn comes, they connect with whatever you last saved, and a server you disabled or renamed in the meantime is skipped.
+
 ### Tool Trust
 
 Each tool from an MCP server can be marked as **trusted** or **untrusted**:

@@ -148,19 +148,27 @@ async function editServer(ctx: SettingsContext, server: MCPServerConfig, _index:
 			}
 			await plugin.saveSettings();
 
-			if (mcpManager.isConnected(oldName)) {
+			// Reconcile the live connection with the saved state. The two halves are
+			// gated independently: disconnect applies only to a server that was
+			// connected, while connect is gated on `enabled` alone — the same
+			// condition `addServer` uses, so enabling a stopped or failed server
+			// here takes effect without a plugin reload. The failure notice follows
+			// the same split, since "reconnecting failed" is wrong for a server that
+			// was never connected.
+			const wasConnected = mcpManager.isConnected(oldName);
+			if (wasConnected) {
 				await mcpManager.disconnectServer(oldName);
-				if (updated.enabled) {
-					try {
-						await mcpManager.connectServer(updated);
-					} catch (error) {
-						new Notice(
-							t('settings.mcp.reconnectFailed', {
-								name: updated.name,
-								error: explainMCPConnectionError(error) ?? getErrorMessage(error),
-							})
-						);
-					}
+			}
+			if (updated.enabled) {
+				try {
+					await mcpManager.connectServer(updated);
+				} catch (error) {
+					const detail = explainMCPConnectionError(error) ?? getErrorMessage(error);
+					new Notice(
+						wasConnected
+							? t('settings.mcp.reconnectFailed', { name: updated.name, error: detail })
+							: t('settings.mcp.savedButConnectFailed', { error: detail })
+					);
 				}
 			}
 			ctx.tab.update();
