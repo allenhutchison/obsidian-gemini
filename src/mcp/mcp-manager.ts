@@ -79,6 +79,12 @@ export class MCPManager {
 	private plugin: ObsidianGemini;
 	private logger: Logger;
 	private connections = new Map<string, ServerConnection>();
+	/**
+	 * The latest connect attempt per server name. `connectServer` chains onto it so attempts for one
+	 * server never overlap: two overlapping attempts would both pass the existing-connection check and
+	 * the later store would displace an open client nothing could close (#1860).
+	 */
+	private inFlightConnects = new Map<string, Promise<void>>();
 	private serverStates = new Map<string, MCPServerState>();
 	private onlineHandler: (() => void) | null = null;
 
@@ -125,8 +131,10 @@ export class MCPManager {
 	 */
 	private async handleOnline(): Promise<void> {
 		const servers = this.plugin.settings.mcpServers || [];
-		for (const config of servers) {
-			if (!config.enabled || config.transport !== MCP_TRANSPORT_HTTP) continue;
+		for (const { name } of servers) {
+			// Re-read per server: an earlier reconnect in this loop can take long enough for an edit to land.
+			const config = this.currentConfig(name);
+			if (!config?.enabled || config.transport !== MCP_TRANSPORT_HTTP) continue;
 			const state = this.serverStates.get(config.name);
 			if (!state || state.status !== MCPConnectionStatus.ERROR) continue;
 			if (!state.error?.startsWith(OFFLINE_ERROR_PREFIX)) continue;
@@ -160,7 +168,11 @@ export class MCPManager {
 
 		this.logger.log(`MCP: Connecting to ${enabledServers.length} enabled server(s)...`);
 
-		for (const config of enabledServers) {
+		for (const { name } of enabledServers) {
+			// Each connect awaits the one before it, so the user can edit a server in Settings while it is
+			// still queued here. Connect what is saved now, not the snapshot taken when the loop started.
+			const config = this.currentConfig(name);
+			if (!config?.enabled) continue;
 			try {
 				await this.connectServer(config);
 			} catch (error) {
@@ -170,12 +182,47 @@ export class MCPManager {
 	}
 
 	/**
+	 * The server's config as currently saved, or undefined if no server has that name any more.
+	 */
+	private currentConfig(name: string): MCPServerConfig | undefined {
+		return (this.plugin.settings.mcpServers || []).find((s) => s.name === name);
+	}
+
+	/**
 	 * Connect to a single MCP server, discover its tools, and register them.
 	 * Stdio servers require child_process and are desktop-only.
 	 * HTTP servers work on all platforms including mobile.
 	 */
 	async connectServer(config: MCPServerConfig): Promise<void> {
+		const previous = this.inFlightConnects.get(config.name);
+		const attempt = (async () => {
+			if (previous) {
+				// The earlier attempt's caller handles its failure; this one only waits for it to settle.
+				await previous.catch(() => undefined);
+			}
+			await this.connectServerNow(config);
+		})();
+		this.inFlightConnects.set(config.name, attempt);
+		try {
+			await attempt;
+		} finally {
+			if (this.inFlightConnects.get(config.name) === attempt) {
+				this.inFlightConnects.delete(config.name);
+			}
+		}
+	}
+
+	/**
+	 * The connect itself. Only `connectServer` calls this, one attempt per server name at a time.
+	 */
+	private async connectServerNow(config: MCPServerConfig): Promise<void> {
 		const useHttp = isHttpTransport(config);
+
+		// Disconnect any stored connection first, before the early returns below, so an attempt that is
+		// skipped (stdio on mobile, HTTP while offline) still drops the connection it was meant to replace.
+		if (this.connections.has(config.name)) {
+			await this.disconnectServer(config.name);
+		}
 
 		// Stdio transport requires process spawning — desktop only
 		if (!useHttp && Platform.isMobile) {
@@ -199,11 +246,6 @@ export class MCPManager {
 			return;
 		}
 
-		// Disconnect if already connected
-		if (this.connections.has(config.name)) {
-			await this.disconnectServer(config.name);
-		}
-
 		this.updateState(config.name, { status: MCPConnectionStatus.CONNECTING, toolNames: [] });
 
 		this.logger.debug(`MCP: Connecting to "${config.name}" — ${describeConnectionTarget(config, useHttp)}`);
@@ -225,6 +267,13 @@ export class MCPManager {
 				`MCP listTools for "${config.name}"`
 			);
 			this.logger.log(`MCP: Server "${config.name}" connected with ${tools.length} tool(s)`);
+
+			// Defensive: never displace a stored connection without closing it. Attempts are serialized,
+			// so this only fires if something stored an entry for this name mid-connect. Runs before the
+			// new wrappers register, since disconnectServer unregisters tools by name.
+			if (this.connections.has(config.name)) {
+				await this.disconnectServer(config.name);
+			}
 
 			// Create tool wrappers and register them
 			const toolWrappers: MCPToolWrapper[] = [];

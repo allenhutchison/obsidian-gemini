@@ -90,6 +90,7 @@ export function buildPlugin(settingsOverrides: Partial<ObsidianGeminiSettings> =
 		connectServer: vi.fn(async () => {}),
 		disconnectServer: vi.fn(async () => {}),
 		getServerStatus: vi.fn(() => 'disconnected'),
+		isConnected: vi.fn(() => false),
 	};
 	const ragIndexing = { getIndexedFileCount: vi.fn(() => 0), deleteFileSearchStore: vi.fn(async () => {}) };
 	const scheduledTaskManager = { getTasks: vi.fn(() => []) };

@@ -453,6 +453,21 @@ describe('MCPManager', () => {
 			expect(status.error).toContain('offline');
 		});
 
+		it('drops the stored connection when an HTTP reconnect is skipped because the machine is offline', async () => {
+			mockListTools.mockResolvedValue({ tools: [{ name: 'tool1' }] });
+			setOnline(true);
+			await manager.connectServer(createHttpConfig());
+			expect(manager.isConnected('test-http')).toBe(true);
+
+			setOnline(false);
+			await manager.connectServer(createHttpConfig());
+
+			expect(_mockHttpTransportClose).toHaveBeenCalledTimes(1);
+			expect(plugin.toolRegistry.unregisterTool).toHaveBeenCalledTimes(1);
+			expect(manager.isConnected('test-http')).toBe(false);
+			expect(manager.getServerStatus('test-http').error).toContain('offline');
+		});
+
 		it('still attempts stdio connections when navigator.onLine is false', async () => {
 			setOnline(false);
 			mockListTools.mockResolvedValueOnce({ tools: [{ name: 'tool1' }] });
@@ -574,6 +589,102 @@ describe('MCPManager', () => {
 			expect(mockStdioTransportClose).toHaveBeenCalled();
 			// Should still be connected after reconnection
 			expect(manager.isConnected('test-stdio')).toBe(true);
+		});
+	});
+
+	describe('connectServer - overlapping attempts (#1860)', () => {
+		function deferred() {
+			let resolve!: () => void;
+			let reject!: (err: Error) => void;
+			const promise = new Promise<void>((res, rej) => {
+				resolve = res;
+				reject = rej;
+			});
+			return { promise, resolve, reject };
+		}
+
+		it('serializes two connects for one server so no client is left open and unreachable', async () => {
+			mockListTools.mockResolvedValue({ tools: [{ name: 'tool1' }] });
+			const firstConnect = deferred();
+			mockClientConnect.mockReturnValueOnce(firstConnect.promise);
+
+			const first = manager.connectServer(createStdioConfig());
+			const second = manager.connectServer(createStdioConfig());
+			await vi.waitFor(() => expect(mockClientConnect).toHaveBeenCalledTimes(1));
+
+			// The second attempt waits: it has not created a transport while the first is mid-connect.
+			expect(MockStdioClientTransport).toHaveBeenCalledTimes(1);
+
+			firstConnect.resolve();
+			await Promise.all([first, second]);
+
+			expect(MockStdioClientTransport).toHaveBeenCalledTimes(2);
+			// The first connection was closed when the second replaced it; the second stays open.
+			expect(mockStdioTransportClose).toHaveBeenCalledTimes(1);
+			expect(manager.isConnected('test-stdio')).toBe(true);
+			// Every registration but the live connection's was undone.
+			expect(plugin.toolRegistry.registerTool).toHaveBeenCalledTimes(2);
+			expect(plugin.toolRegistry.unregisterTool).toHaveBeenCalledTimes(1);
+
+			await manager.disconnectServer('test-stdio');
+			expect(mockStdioTransportClose).toHaveBeenCalledTimes(2);
+		});
+
+		it('runs a queued connect after an earlier attempt for the same server fails', async () => {
+			const firstConnect = deferred();
+			mockClientConnect.mockReturnValueOnce(firstConnect.promise);
+
+			const first = manager.connectServer(createStdioConfig());
+			const second = manager.connectServer(createStdioConfig());
+			await vi.waitFor(() => expect(mockClientConnect).toHaveBeenCalledTimes(1));
+
+			firstConnect.reject(new Error('Connect failed'));
+			await expect(first).rejects.toThrow('Connect failed');
+			await second;
+
+			expect(manager.isConnected('test-stdio')).toBe(true);
+			expect(manager.getServerStatus('test-stdio').status).toBe(MCPConnectionStatus.CONNECTED);
+		});
+
+		it('connects the saved config when a server is edited while still queued at startup', async () => {
+			const firstConnect = deferred();
+			mockClientConnect.mockReturnValueOnce(firstConnect.promise);
+			plugin.settings.mcpServers = [
+				createStdioConfig({ name: 'server-a' }),
+				createStdioConfig({ name: 'server-b', command: 'old-cmd' }),
+				createStdioConfig({ name: 'server-c' }),
+			];
+
+			const startup = manager.connectAllEnabled();
+			await vi.waitFor(() => expect(mockClientConnect).toHaveBeenCalledTimes(1));
+
+			// While server-a is connecting, the user edits server-b and disables server-c.
+			plugin.settings.mcpServers = [
+				createStdioConfig({ name: 'server-a' }),
+				createStdioConfig({ name: 'server-b', command: 'new-cmd' }),
+				createStdioConfig({ name: 'server-c', enabled: false }),
+			];
+			firstConnect.resolve();
+			await startup;
+
+			expect(MockStdioClientTransport).toHaveBeenCalledTimes(2);
+			expect(MockStdioClientTransport).toHaveBeenLastCalledWith(expect.objectContaining({ command: 'new-cmd' }));
+			expect(manager.isConnected('server-c')).toBe(false);
+		});
+
+		it('does not serialize connects for different servers', async () => {
+			const firstConnect = deferred();
+			mockClientConnect.mockReturnValueOnce(firstConnect.promise);
+
+			const a = manager.connectServer(createStdioConfig({ name: 'server-a' }));
+			const b = manager.connectServer(createStdioConfig({ name: 'server-b' }));
+			await b;
+			expect(manager.isConnected('server-b')).toBe(true);
+			expect(manager.isConnected('server-a')).toBe(false);
+
+			firstConnect.resolve();
+			await a;
+			expect(manager.isConnected('server-a')).toBe(true);
 		});
 	});
 

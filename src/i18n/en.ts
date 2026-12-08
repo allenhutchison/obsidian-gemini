@@ -3656,7 +3656,7 @@ export const en = {
 	'settings.mcp.savedButConnectFailed': {
 		message: 'Saved, but connecting to the server failed: {error}',
 		context:
-			'Notice shown when a newly-added MCP server saves successfully but the initial connection attempt fails. {error} is the failure detail.',
+			'Notice shown when an MCP server saves successfully — newly added, or edited while it was not connected — but the connection attempt fails. {error} is the failure detail.',
 	},
 	'settings.mcp.serverCount': {
 		message: '{count} servers',
