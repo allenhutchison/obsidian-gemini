@@ -432,10 +432,13 @@ export class AgentViewUI {
 		// `data` is the whole run, so composition inserts count too, matched on
 		// the trailing character. Programmatic inserts (paste, skill tokens,
 		// example prompts) don't fire `input`, so they can't trigger a picker.
-		// Obsidian adds `instanceOf` to UIEvent only, so a plain `Event('input')`
-		// dispatched by another plugin or script has none; skip it (#1675).
-		userInput.addEventListener('input', (e) => {
-			if (typeof e.instanceOf !== 'function' || !e.instanceOf(InputEvent)) return;
+		// A plain `Event('input')` dispatched by another plugin or script carries
+		// no `inputType`, so the check below skips it (#1675). We test the field
+		// rather than the class: Obsidian 1.16 deprecated `UIEvent.instanceOf`,
+		// and a bare `instanceof InputEvent` fails for events from a popout
+		// window on the older Obsidian versions we still support.
+		userInput.addEventListener('input', (event) => {
+			const e = event as Partial<InputEvent>;
 			if (e.inputType !== 'insertText' && e.inputType !== 'insertCompositionText') return;
 			const data = e.data ?? '';
 

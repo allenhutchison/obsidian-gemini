@@ -203,7 +203,7 @@ describe('AgentViewUI', () => {
 		});
 
 		it('should ignore a plain synthetic input event without throwing (#1675)', () => {
-			// Obsidian adds `instanceOf` to UIEvent only, so a plain `Event` has none.
+			// A plain `Event` has no `inputType`, so the handler must skip it.
 			// jsdom reports listener exceptions to the window rather than rethrowing.
 			const errors: unknown[] = [];
 			const onError = (e: ErrorEvent) => {
