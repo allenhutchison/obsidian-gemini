@@ -91,7 +91,7 @@ describe('JsonSidecarStateStore', () => {
 			const { plugin, adapter, logger } = makeStoreFixture();
 			adapter.write.mockRejectedValueOnce(new Error('disk full'));
 			const store = new JsonSidecarStateStore(plugin as any, () => 'state.json', '[Test]');
-			await expect(store.save({} as any)).resolves.toBeUndefined();
+			await expect(store.save({})).resolves.toBeUndefined();
 			expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('Failed to save state'), expect.anything());
 		});
 	});
