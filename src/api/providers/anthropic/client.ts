@@ -337,7 +337,8 @@ export class AnthropicClient implements ModelApi {
 
 	private toModelResponse(message: BetaMessage): ModelResponse {
 		if (message.stop_reason === 'refusal') {
-			const category = message.stop_details?.category;
+			const details = message.stop_details;
+			const category = details?.type === 'refusal' ? details.category : null;
 			throw new Error(`Claude declined to respond to this request${category ? ` (${category})` : ''}.`);
 		}
 
