@@ -58,7 +58,7 @@ describe('local/no-tags-as-reachability', () => {
 		fs.writeFileSync(probeFile, code);
 		try {
 			return linter
-				.verify(code, config as never, { filename: probeFile })
+				.verify(code, config, { filename: probeFile })
 				.filter((m: { ruleId: string | null }) => m.ruleId === 'local/no-tags-as-reachability')
 				.map((m: { message: string }) => m.message);
 		} finally {

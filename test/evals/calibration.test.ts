@@ -198,6 +198,6 @@ describe('extractCalibrationTuples — error & edge cases', () => {
 	});
 
 	it('handles a missing tasks array gracefully', () => {
-		expect(extractCalibrationTuples({} as any, {}).tuples).toEqual([]);
+		expect(extractCalibrationTuples({}, {}).tuples).toEqual([]);
 	});
 });
